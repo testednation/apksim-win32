@@ -1,0 +1,237 @@
+name: Release Win32 x64
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.105.0-win32)'
+        required: false
+        default: 'v0.105.0-win32'
+
+permissions:
+  contents: write
+
+jobs:
+  build-win32:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version and tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="v0.105.0-win32"
+          fi
+          VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Temurin 24 (Linux host JDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '24'
+
+      - name: Install mingw-w64 cross-compiler and zip tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 zip unzip curl
+
+      - name: Download Temurin 24 Windows x64 JDK (JNI headers) and JRE (runtime bundle)
+        shell: bash
+        run: |
+          mkdir -p work
+          curl -fsSL -L "https://api.adoptium.net/v3/binary/latest/24/ga/windows/x64/jdk/hotspot/normal/eclipse" -o work/win-jdk.zip
+          unzip -q work/win-jdk.zip -d work/win-jdk-tmp
+          mv work/win-jdk-tmp/jdk-* work/jdk-24-win
+          rm -rf work/win-jdk-tmp work/win-jdk.zip
+
+          curl -fsSL -L "https://api.adoptium.net/v3/binary/latest/24/ga/windows/x64/jre/hotspot/normal/eclipse" -o work/win-jre.zip
+          unzip -q work/win-jre.zip -d work/win-jre-tmp
+          mv work/win-jre-tmp/jdk-* work/jre-24-win
+          rm -rf work/win-jre-tmp work/win-jre.zip
+
+      - name: Fetch Maven dependencies (Android 17 Robolectric + runtime libs)
+        shell: bash
+        run: |
+          cat > work/mirror.init.gradle << 'EOF'
+          allprojects {
+            repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository) {
+                  def u = repo.url.toString()
+                  if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+                    repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+                }
+              }
+            }
+          }
+          EOF
+          ./gradlew --no-daemon -I work/mirror.init.gradle deps
+
+      - name: Build Win32 runtime, JARs, and cross-compile native PE binaries
+        shell: bash
+        env:
+          APKSIM_JDK: ${{ env.JAVA_HOME }}
+        run: |
+          chmod +x scripts/build-win32.sh
+          bash scripts/build-win32.sh
+
+      - name: Audit PE import tables (zero non-system DLL dependencies)
+        shell: bash
+        run: |
+          set -e
+          for f in apksim.exe work/runtime/libsimwindow.dll work/runtime/libheaptrim.dll work/runtime/libsimaudio.dll; do
+            echo "=== $f ==="
+            IMPORTS=$(x86_64-w64-mingw32-objdump -p "$f" | awk '/DLL Name:/ {print $3}')
+            echo "$IMPORTS"
+            if echo "$IMPORTS" | grep -qiE 'libgcc|libstdc\+\+|libwinpthread|msys|cygwin'; then
+              echo "ERROR: non-system DLL import detected in $f" >&2
+              exit 1
+            fi
+          done
+
+      - name: Stage self-contained Win32 distribution and portable ZIP
+        shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          STAGE="$PWD/work/dist-win32"
+          OUT="$PWD/work/out-stage"
+          rm -rf "$STAGE" "$OUT"
+          mkdir -p "$STAGE/work/runtime/lib" "$STAGE/work/runtime/icu" "$OUT"
+
+          cp -f apksim.exe LICENSE NOTICE THIRD-PARTY-NOTICES.md "$STAGE/"
+          printf '%s\n' "$VERSION" > "$STAGE/work/release"
+          cp -f work/apksim.jar "$STAGE/work/"
+          cp -f work/runtime/android-all-flat.jar "$STAGE/work/runtime/"
+
+          for J in work/runtime/lib/*.jar; do
+            base="$(basename "$J")"
+            [[ "$base" == nativeruntime-dist-* ]] && continue
+            cp -f "$J" "$STAGE/work/runtime/lib/$base"
+          done
+          ALL_STAGE="$(ls "$STAGE"/work/runtime/lib/android-all-instrumented-*.jar | sort -V | tail -1)"
+          zip -q -d "$ALL_STAGE" 'native/*' 'fonts/*' 'icu/*' 'hyphen-data/*' '*.class' 2>/dev/null || true
+
+          cp -f work/runtime/libandroid_runtime.dll \
+                work/runtime/robolectric-nativeruntime.dll \
+                work/runtime/libsimwindow.dll \
+                work/runtime/libheaptrim.dll \
+                work/runtime/libsimaudio.dll \
+                "$STAGE/work/runtime/"
+          cp -a work/runtime/fonts "$STAGE/work/runtime/"
+          cp -a work/runtime/hyphen-data "$STAGE/work/runtime/"
+          cp -f work/runtime/icu/icudt.dat "$STAGE/work/runtime/icu/"
+          cp -a work/jre-24-win "$STAGE/jre"
+
+          (cd work && zip -q -r "$OUT/apksim-$VERSION-x64-portable.zip" dist-win32)
+          ls -lh "$OUT/apksim-$VERSION-x64-portable.zip"
+
+      - name: Upload portable archive for Inno Setup packaging
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-win32-portable
+          path: work/out-stage/apksim-*-x64-portable.zip
+          retention-days: 1
+
+  package-and-release:
+    needs: build-win32
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download staged portable archive
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-win32-portable
+          path: work/installer
+
+      - name: Unpack staged distribution and smoke-test native apksim.exe on Windows
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-win32.outputs.version }}"
+          $zip = "work\installer\apksim-$ver-x64-portable.zip"
+          Expand-Archive -Path $zip -DestinationPath "work" -Force
+          & "work\dist-win32\apksim.exe" --version
+          & "work\dist-win32\apksim.exe" --help | Select-Object -First 20
+
+      - name: Compile Inno Setup installer natively on Windows
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-win32.outputs.version }}"
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 7\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            throw "ISCC.exe not found on windows-latest runner"
+          }
+          Write-Host "Using ISCC: $iscc"
+          & $iscc "/DAppVersion=$ver" "packaging\windows\apksim.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify silent installer end-to-end on Windows
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-win32.outputs.version }}"
+          $setup = "work\installer\apksim-$ver-x64-setup.exe"
+          $installDir = "$env:RUNNER_TEMP\apksim-installed"
+          Start-Process -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$installDir" -Wait
+          & "$installDir\apksim.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-win32.outputs.version }}"
+          Push-Location work\installer
+          $files = @("apksim-$ver-x64-setup.exe", "apksim-$ver-x64-portable.zip")
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 -Path $f).Hash.ToLowerInvariant()
+            "$h  $f"
+          }
+          $lines | Set-Content -Path "SHA256SUMS.txt" -Encoding ascii
+          Get-Content "SHA256SUMS.txt"
+          Pop-Location
+
+      - name: Publish GitHub Release with installer and portable ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-win32.outputs.tag }}
+          name: apksim Win32 ${{ needs.build-win32.outputs.tag }} (Windows x64)
+          body: |
+            ## Native Win32 x64 Port of apksim (Android 17 / API 37)
+
+            Run unmodified Android APKs (Jetpack Compose, Views, React Native) natively on Windows x64 as a classic Win32 `.exe` — no Android Emulator, no WSL, no Hyper-V, no Docker, and no UWP/AppContainer.
+
+            ### Included Artifacts
+            - **`apksim-${{ needs.build-win32.outputs.version }}-x64-setup.exe`** — Self-contained Inno Setup Windows x64 installer (per-user `%LOCALAPPDATA%\Programs\apksim`, optional PATH registration, optional `.apk` Explorer context menu, bundled Eclipse Temurin 24 Windows x64 JRE + Android 17 native runtime).
+            - **`apksim-${{ needs.build-win32.outputs.version }}-x64-portable.zip`** — Self-contained portable archive.
+            - **`SHA256SUMS.txt`** — SHA-256 checksums for verification.
+
+            ### Zero-Dependency PE Import Audit
+            - `apksim.exe`: `KERNEL32.dll`, `msvcrt.dll`, `SHELL32.dll`
+            - `libsimwindow.dll`: `comdlg32.dll`, `GDI32.dll`, `KERNEL32.dll`, `msvcrt.dll`, `SHELL32.dll`, `USER32.dll`
+            - `libheaptrim.dll`: `KERNEL32.dll`, `msvcrt.dll`
+            - `libsimaudio.dll`: `KERNEL32.dll`, `msvcrt.dll`, `WINMM.dll`
+          files: |
+            work/installer/apksim-*-x64-setup.exe
+            work/installer/apksim-*-x64-portable.zip
+            work/installer/SHA256SUMS.txt
