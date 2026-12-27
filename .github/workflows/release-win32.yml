@@ -82,6 +82,7 @@ jobs:
           }
           EOF
           ./testapks/composeapp/gradlew -p "$PWD" --no-daemon -I work/mirror.init.gradle deps
+          for a in work/lib/*.aar; do if [[ -e "$a" ]]; then unzip -p "$a" classes.jar > "${a%.aar}.jar"; fi; done
 
       - name: Build Win32 runtime, JARs, and cross-compile native PE binaries
         shell: bash
