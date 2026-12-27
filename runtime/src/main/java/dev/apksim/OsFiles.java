@@ -58,6 +58,18 @@ final class OsFiles {
   }
 
   static StructStat fstat(FileDescriptor fd) throws ErrnoException {
+    if (HostOs.WINDOWS) {
+      if (fd == null || !fd.valid()) throw new ErrnoException("fstat", OsConstants.EBADF);
+      long size = 0;
+      try {
+        size = Descriptors.reads(fd).size();
+      } catch (Throwable ignored) {
+      }
+      StructTimespec now = new StructTimespec(System.currentTimeMillis() / 1000L, 0);
+      int owner = FileAttributes.owner(fd);
+      return new StructStat(1L, System.identityHashCode(fd), OsConstants.S_IFREG | 0644, 1, owner, owner,
+          0L, size, now, now, now, 4096, (size + 511) / 512);
+    }
     int n = number("fstat", fd);
     if (HostOs.MAC && !DevicePaths.servesProc()) return hostFstat(fd, n);
     Path p = Path.of("/proc/self/fd/" + n);  // the kernel's path of a descriptor, which on a Mac is devicepaths.c's
@@ -86,20 +98,46 @@ final class OsFiles {
   private static final String ATTRIBUTES = "unix:dev,ino,mode,nlink,rdev,size,lastAccessTime,lastModifiedTime,ctime";
 
   private static StructStat stat(String call, Path p, int owner, LinkOption... links) throws ErrnoException {
+    if (HostOs.WINDOWS) return winStat(call, p, owner, links);
     try {
       Map<String, Object> a = Files.readAttributes(p, ATTRIBUTES, links);
       long size = (Long) a.get("size");
       // The JDK does not tell the blocks: a sparse file looks full.
       return new StructStat((Long) a.get("dev"), (Long) a.get("ino"), (Integer) a.get("mode"), (Integer) a.get("nlink"), owner, owner,
           (Long) a.get("rdev"), size, time(a, "lastAccessTime"), time(a, "lastModifiedTime"), time(a, "ctime"), 4096, (size + 511) / 512);
+    } catch (UnsupportedOperationException e) {
+      return winStat(call, p, owner, links);
     } catch (IOException e) {
       throw Errnos.of(call, e);
     }
   }
 
-  private static StructTimespec time(Map<String, Object> attributes, String name) {
-    Instant t = ((FileTime) attributes.get(name)).toInstant();
+  private static StructStat winStat(String call, Path p, int owner, LinkOption... links) throws ErrnoException {
+    try {
+      java.nio.file.attribute.BasicFileAttributes a =
+          Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class, links);
+      int mode;
+      if (a.isDirectory()) mode = OsConstants.S_IFDIR | 0755;
+      else if (a.isSymbolicLink()) mode = OsConstants.S_IFLNK | 0777;
+      else mode = OsConstants.S_IFREG | (Files.isWritable(p) ? 0644 : 0444);
+      long size = a.size();
+      long ino = Integer.toUnsignedLong(p.toAbsolutePath().normalize().toString().hashCode());
+      StructTimespec at = timespec(a.lastAccessTime());
+      StructTimespec mt = timespec(a.lastModifiedTime());
+      StructTimespec ct = timespec(a.creationTime());
+      return new StructStat(1L, ino, mode, 1, owner, owner, 0L, size, at, mt, ct, 4096, (size + 511) / 512);
+    } catch (IOException e) {
+      throw Errnos.of(call, e);
+    }
+  }
+
+  private static StructTimespec timespec(FileTime ft) {
+    Instant t = ft.toInstant();
     return new StructTimespec(t.getEpochSecond(), t.getNano());
+  }
+
+  private static StructTimespec time(Map<String, Object> attributes, String name) {
+    return timespec((FileTime) attributes.get(name));
   }
 
   /** The bits of the owner too, or of others for a file of the system's: the Linux image's process may be root, whom nothing is refused. */
@@ -122,10 +160,25 @@ final class OsFiles {
   }
 
   static StructStatVfs statvfs(String path) throws ErrnoException {
+    if (HostOs.WINDOWS) {
+      try {
+        java.nio.file.FileStore fs = Files.getFileStore(path("statvfs", path));
+        long bsize = 4096;
+        long total = fs.getTotalSpace() / bsize;
+        long free = fs.getUnallocatedSpace() / bsize;
+        long avail = fs.getUsableSpace() / bsize;
+        return beamed(new StructStatVfs(bsize, bsize, total, free, avail, total, free, avail, 0, 0, 255));
+      } catch (IOException e) {
+        throw Errnos.of("statvfs", e);
+      }
+    }
     return beamed(statvfs("statvfs", HostOs.MAC ? "statfs" : "statvfs", path));
   }
 
   static StructStatVfs fstatvfs(FileDescriptor fd) throws ErrnoException {
+    if (HostOs.WINDOWS) {
+      return statvfs(System.getProperty("java.io.tmpdir", "."));
+    }
     return beamed(statvfs("fstatvfs", HostOs.MAC ? "fstatfs" : "fstatvfs", number("fstatvfs", fd)));
   }
 
@@ -159,6 +212,26 @@ final class OsFiles {
   // ---------------------------------------------------------------- names
 
   static FileDescriptor open(String path, int flags, int mode) throws ErrnoException {
+    if (HostOs.WINDOWS) {
+      try {
+        int acc = flags & OsConstants.O_ACCMODE;
+        boolean write = (acc == OsConstants.O_WRONLY || acc == OsConstants.O_RDWR);
+        Path p = path("open", path);
+        if ((flags & OsConstants.O_CREAT) != 0 && (flags & OsConstants.O_EXCL) != 0 && Files.exists(p)) {
+          throw new ErrnoException("open", OsConstants.EEXIST);
+        }
+        if (!write && !Files.exists(p)) throw new ErrnoException("open", OsConstants.ENOENT);
+        if ((flags & OsConstants.O_CREAT) == 0 && !Files.exists(p)) throw new ErrnoException("open", OsConstants.ENOENT);
+        RandomAccessFile raf = new RandomAccessFile(p.toFile(), write ? "rw" : "r");
+        if (write && (flags & OsConstants.O_TRUNC) != 0) raf.setLength(0);
+        if (write && (flags & OsConstants.O_APPEND) != 0) raf.seek(raf.length());
+        return raf.getFD();
+      } catch (ErrnoException e) {
+        throw e;
+      } catch (IOException e) {
+        throw Errnos.of("open", e);
+      }
+    }
     if (path.startsWith("/proc/") && (flags & OsConstants.O_ACCMODE) == OsConstants.O_RDONLY) {
       try {
         return new RandomAccessFile(path, "r").getFD();  // the JDK's opens get Java's clock there (devicepaths.c from_java)

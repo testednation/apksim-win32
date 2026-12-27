@@ -64,21 +64,25 @@ public final class Gl {
    */
   public static Path libraryDir() {
     if ("false".equals(System.getProperty("apksim.gles"))) return null;
-    boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
+    boolean mac = dev.apksim.HostOs.MAC;
+    boolean win = dev.apksim.HostOs.WINDOWS;
+    String eglName = win ? "libEGL.dll" : mac ? "libEGL.dylib" : "libEGL.so";
+    String glesName = win ? "libGLESv2.dll" : mac ? "libGLESv2.dylib" : "libGLESv2.so";
     List<Path> dirs = new ArrayList<>();
     // The launcher passes these on every launch (empty when unset): a standby's own environment is an earlier launch's.
     String explicit = System.getProperty("apksim.gles.dir", System.getenv("APKSIM_GLES_DIR"));
     if (explicit != null && !explicit.isEmpty()) dirs.add(Path.of(explicit));
     if (System.getProperty("apksim.runtime") != null) dirs.add(Path.of(System.getProperty("apksim.runtime"), "gles"));
     String installed = System.getProperty("apksim.gles.installed");
-    if (mac && installed != null && !installed.isEmpty()) dirs.add(Path.of(installed));
-    for (String sdk : new String[] {System.getProperty("apksim.gles.sdk", System.getenv("ANDROID_HOME")),
-        System.getProperty("user.home") + (mac ? "/Library/Android/sdk" : "/Android/Sdk")}) {
+    if ((mac || win) && installed != null && !installed.isEmpty()) dirs.add(Path.of(installed));
+    String defaultSdk = mac ? System.getProperty("user.home") + "/Library/Android/sdk"
+        : win ? (System.getenv("LOCALAPPDATA") != null ? System.getenv("LOCALAPPDATA") + "\\Android\\Sdk" : System.getProperty("user.home") + "\\AppData\\Local\\Android\\Sdk")
+        : System.getProperty("user.home") + "/Android/Sdk";
+    for (String sdk : new String[] {System.getProperty("apksim.gles.sdk", System.getenv("ANDROID_HOME")), defaultSdk}) {
       if (sdk != null && !sdk.isEmpty()) dirs.add(Path.of(sdk, "emulator", "lib64", "gles_angle"));
     }
     for (Path d : dirs) {
-      if (Files.isRegularFile(d.resolve(mac ? "libEGL.dylib" : "libEGL.so"))
-          && Files.isRegularFile(d.resolve(mac ? "libGLESv2.dylib" : "libGLESv2.so"))) {
+      if (Files.isRegularFile(d.resolve(eglName)) && Files.isRegularFile(d.resolve(glesName))) {
         return d;
       }
     }
@@ -95,9 +99,10 @@ public final class Gl {
   private static boolean load() {
     boolean wanted = nativeGl || System.getProperty("apksim.instrument") != null || Boolean.getBoolean("apksim.gles");
     if (!wanted || "false".equals(System.getProperty("apksim.gles"))) return false;
-    boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
-    String eglName = mac ? "libEGL.dylib" : "libEGL.so";
-    String glesName = mac ? "libGLESv2.dylib" : "libGLESv2.so";
+    boolean mac = dev.apksim.HostOs.MAC;
+    boolean win = dev.apksim.HostOs.WINDOWS;
+    String eglName = win ? "libEGL.dll" : mac ? "libEGL.dylib" : "libEGL.so";
+    String glesName = win ? "libGLESv2.dll" : mac ? "libGLESv2.dylib" : "libGLESv2.so";
     Arena global = Arena.global();
     Path d = libraryDir();
     if (d != null) {
@@ -111,7 +116,7 @@ public final class Gl {
         System.err.println("[apksim] GLES: could not load " + d + ": " + e);
       }
     }
-    if (!mac) {
+    if (!mac && !win) {
       try {
         egl = SymbolLookup.libraryLookup("libEGL.so.1", global);
         gles = SymbolLookup.libraryLookup("libGLESv2.so.2", global);
@@ -122,7 +127,8 @@ public final class Gl {
       }
     }
     System.err.println("[apksim] GLES: no OpenGL ES library "
-        + (!mac ? "(Mesa's libEGL.so.1 and libGLESv2.so.2)" : d == null ? "on this Mac (ANGLE). To get it, run: apksim gles install" : "that loads")
+        + (win ? "(libEGL.dll and libGLESv2.dll in runtime/gles or Android SDK emulator)"
+            : !mac ? "(Mesa's libEGL.so.1 and libGLESv2.so.2)" : d == null ? "on this Mac (ANGLE). To get it, run: apksim gles install" : "that loads")
         + "; GL calls do nothing");
     return false;
   }

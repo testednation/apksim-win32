@@ -86,6 +86,7 @@ public final class DevicePaths {
   }
 
   private static void process(String name, boolean starts) {
+    if (HostOs.WINDOWS) return;
     try {
       System.load(HostOs.runtimeLib("libdevicepaths").toString());
       threadIds = nativeThreadId() != 0;
@@ -113,7 +114,7 @@ public final class DevicePaths {
    * mapping was wanted and does not come up, one stderr line says why: the app then sees the host folder.
    */
   static synchronized boolean map(Path sdcard) {
-    if ("false".equals(System.getProperty("apksim.devicePaths")) || "0".equals(System.getenv("APKSIM_DEVICE_PATHS"))) {
+    if (HostOs.WINDOWS || "false".equals(System.getProperty("apksim.devicePaths")) || "0".equals(System.getenv("APKSIM_DEVICE_PATHS"))) {
       return false;
     }
     String skeleton = null;

@@ -629,7 +629,7 @@ public class SimRunner extends RobolectricTestRunner {
     }
     // Inline the check so LinuxVpn stays unloaded for apps that never use VpnService (and on macOS / host Linux).
     String vpnProp = System.getProperty("apksim.vpn");
-    if (!HostOs.MAC && !Boolean.getBoolean("apksim.beamSandbox") && !"false".equals(vpnProp)
+    if (!HostOs.MAC && !HostOs.WINDOWS && !Boolean.getBoolean("apksim.beamSandbox") && !"false".equals(vpnProp)
         && java.nio.file.Files.exists(java.nio.file.Path.of("/dev/net/tun"))
         && (java.nio.file.Files.exists(java.nio.file.Path.of("/.dockerenv"))
             || java.nio.file.Files.exists(java.nio.file.Path.of("/run/.containerenv")))) {

@@ -1875,8 +1875,30 @@ public class Host {
       System.err.println("[apksim] data slot " + data + " pid " + ProcessHandle.current().pid());
     }
     Path link = RuntimeEnvironment.getTempDirectory().getBasePath().resolve(pkg + "-dataDir");
-    Storage.deleteTree(link);
-    Files.createSymbolicLink(link, data);
+    if (HostOs.WINDOWS) {
+      for (String sub : new String[] {"databases", "files", "cache", "shared_prefs"}) {
+        Files.createDirectories(data.resolve(sub));
+      }
+      Storage.deleteTree(link);
+      boolean linked = false;
+      try {
+        Process p = new ProcessBuilder("cmd.exe", "/c", "mklink", "/J",
+            link.toAbsolutePath().toString(), data.toAbsolutePath().toString())
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        linked = (p.waitFor() == 0 && Files.isDirectory(link));
+      } catch (Throwable ignored) {
+      }
+      if (!linked) {
+        Files.createDirectories(link);
+        for (String sub : new String[] {"databases", "files", "cache", "shared_prefs"}) {
+          Files.createDirectories(link.resolve(sub));
+        }
+        dataDir = link;
+      }
+    } else {
+      Storage.deleteTree(link);
+      Files.createSymbolicLink(link, data);
+    }
   }
 
   /** The marker of a slot's --avd-wipe (the id of the last wipe it saw), or null without --avd-wipe. */
@@ -4015,8 +4037,7 @@ public class Host {
     if (stack.isEmpty() || dataDir == null || Control.port() == 0 || Restarts.mode() == Restarts.SESSION
         || System.getProperty("apksim.replay") != null) return Answers.failed("error: need a standalone app with a task");
     boolean foreground = !controls.away();
-    Path task = Files.createFile(taskFile(a[1]), java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
-        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+    Path task = HostOs.createPrivateFile(taskFile(a[1]));
     try {
       if (foreground) controls.run(new String[] {"home"});
       recorder.saveTask(task);

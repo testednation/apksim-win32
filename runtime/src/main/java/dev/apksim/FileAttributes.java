@@ -165,8 +165,11 @@ final class FileAttributes {
   /** The owner's bit too: the Linux image's process may be root, which the kernel lets do anything. */
   private static boolean permits(Path p, boolean write) {
     try {
-      return (write ? Files.isWritable(p) : Files.isReadable(p))
-          && Files.getPosixFilePermissions(p).contains(write ? PosixFilePermission.OWNER_WRITE : PosixFilePermission.OWNER_READ);
+      boolean ok = write ? Files.isWritable(p) : Files.isReadable(p);
+      if (HostOs.WINDOWS) return ok;
+      return ok && Files.getPosixFilePermissions(p).contains(write ? PosixFilePermission.OWNER_WRITE : PosixFilePermission.OWNER_READ);
+    } catch (UnsupportedOperationException e) {
+      return write ? Files.isWritable(p) : Files.isReadable(p);
     } catch (IOException e) {
       return false;
     }

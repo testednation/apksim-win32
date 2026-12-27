@@ -973,8 +973,14 @@ final class ClassCache {
       Files.deleteIfExists(tmp);
       throw e;
     }
-    // Rename over the old pack: a process that mapped it keeps reading the old file.
-    Files.move(tmp, pack, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    // Rename over the old pack: a process that mapped it keeps reading the old file (on Windows, mapped files cannot be overwritten).
+    try {
+      Files.move(tmp, pack, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (java.nio.file.AccessDeniedException e) {
+      if (!HostOs.WINDOWS) throw e;
+      Files.deleteIfExists(tmp);
+      return 0;
+    }
     return add.size();
   }
 

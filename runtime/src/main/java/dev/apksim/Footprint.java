@@ -15,8 +15,8 @@ public final class Footprint {
   /** Bytes, or -1 if it cannot be read. */
   static long bytes() {
     try {
-      if (!HostOs.MAC) return linuxRss();
-      return HeapTrim.physFootprint();
+      if (HostOs.MAC || HostOs.WINDOWS) return HeapTrim.physFootprint();
+      return linuxRss();
     } catch (Throwable e) {
       return -1;
     }
@@ -27,11 +27,11 @@ public final class Footprint {
   }
 
   /**
-   * Private anonymous bytes, excluding shared file-backed pages: phys_footprint on macOS, RssAnon from
-   * /proc/self/status on Linux (falling back to VmRSS). Used by NativeMemory so Linux image scrolling triggers GC.
+   * Private anonymous bytes, excluding shared file-backed pages: phys_footprint on macOS, private working set on Windows,
+   * RssAnon from /proc/self/status on Linux (falling back to VmRSS). Used by NativeMemory so scrolling triggers GC.
    */
   static long anonBytes() {
-    if (HostOs.MAC) return bytes();
+    if (HostOs.MAC || HostOs.WINDOWS) return bytes();
     try {
       return linuxStatusField("RssAnon:", "VmRSS:");
     } catch (Throwable e) {
@@ -72,6 +72,10 @@ public final class Footprint {
   public static boolean memoryShort() {
     // The test level (pressure) counts on Linux too: scripts/standby-memory-check.sh sets it for serve and standbys.
     if (HostOs.MAC || System.getProperty("apksim.test.pressureFile") != null) return pressure() > 1;
+    if (HostOs.WINDOWS) {
+      int pct = availablePercent();
+      return pct >= 0 && pct < 10;
+    }
     long[] m = linuxMemory();
     if (m == null) return false;
     long free = m[0], total = m[1];
@@ -80,11 +84,15 @@ public final class Footprint {
 
   /**
    * Memory still to be had, in percent of the machine's (or the container's): macOS's {@code kern.memorystatus_level},
-   * the figure its memory pressure follows; on Linux by {@link #linuxMemory}'s rule. 100 where it cannot be read.
+   * Windows' GlobalMemoryStatusEx available percent, or Linux by {@link #linuxMemory}'s rule. 100 where it cannot be read.
    */
   static int availablePercent() {
     if (HostOs.MAC) {
       int v = HeapTrim.sysctlInt("kern.memorystatus_level");
+      return v >= 0 ? v : 100;
+    }
+    if (HostOs.WINDOWS) {
+      int v = HeapTrim.sysctlInt("win.avail_percent");
       return v >= 0 ? v : 100;
     }
     long[] m = linuxMemory();

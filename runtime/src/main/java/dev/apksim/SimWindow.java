@@ -53,14 +53,14 @@ final class SimWindow {
 
   /** Loads the window's library ahead of {@link #open} (a standby, before it waits). */
   static void preload() {
-    if (HostOs.MAC) System.load(HostOs.runtimeLib("libsimwindow").toString());
+    if (HostOs.HAS_WINDOW) System.load(HostOs.runtimeLib("libsimwindow").toString());
   }
 
   static void open(int w, int h, float scale, String title) {
-    headless = Boolean.getBoolean("apksim.headless") || !HostOs.MAC;
+    headless = Boolean.getBoolean("apksim.headless") || !HostOs.HAS_WINDOW;
     if (headless) return;
     System.load(HostOs.runtimeLib("libsimwindow").toString());
-    String mode = System.getProperty("apksim.window", "canvas");
+    String mode = System.getProperty("apksim.window", HostOs.WINDOWS ? "front" : "canvas");
     int m = launchMode(mode);
     int[] at = Restarts.windowAt();  // an app that restarted its process comes back where its window was
     if (at != null) nativeSetOpenOrigin(at[0], at[1]);
@@ -104,10 +104,10 @@ final class SimWindow {
    * A window that only shows a test run's screen (`--instrument` with an explicit `--window MODE`). The run stays
    * headless: {@link #headless} stays true, so nothing a test can observe (display, insets, bars, the keyboard, input)
    * changes, and the window's input is dropped (viewerFrame drains it; closing the window or Cmd+Q ends nothing). Frames come
-   * from {@link TestRecorder}, as a test movie's do. False when there is no Mac window to open.
+   * from {@link TestRecorder}, as a test movie's do. False when there is no host window to open.
    */
   static synchronized boolean openViewer(int w, int h, float scale, String title, String modeName) {
-    if (!HostOs.MAC || viewerOpen) return viewerOpen;
+    if (!HostOs.HAS_WINDOW || viewerOpen) return viewerOpen;
     int m = launchMode(modeName);
     System.load(HostOs.runtimeLib("libsimwindow").toString());
     nativeOpenFixed();  // not resizable: a resize would reallocate surfaces and wait on Cocoa from the test's thread

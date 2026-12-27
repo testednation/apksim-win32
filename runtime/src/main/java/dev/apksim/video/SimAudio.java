@@ -17,9 +17,9 @@ public final class SimAudio {
   /** Whether libsimaudio loaded: on a Mac with its output too, on Linux only its codecs. */
   private static final boolean AVAILABLE = load();
 
-  /** Sound output (CoreAudio): Mac only. On Linux AudioTrack's clock is {@code VirtualOut}. */
+  /** Sound output (CoreAudio on macOS, WinMM waveOut on Windows). On Linux AudioTrack's clock is {@code VirtualOut}. */
   static boolean available() {
-    return AVAILABLE && dev.apksim.HostOs.MAC && dev.apksim.Features.audio() != dev.apksim.Features.Audio.OFF;
+    return AVAILABLE && dev.apksim.HostOs.HAS_WINDOW && dev.apksim.Features.audio() != dev.apksim.Features.Audio.OFF;
   }
 
   /** The AAC and MP3 MediaCodec decoders: AudioToolbox on a Mac, libavcodec in the Linux image. */

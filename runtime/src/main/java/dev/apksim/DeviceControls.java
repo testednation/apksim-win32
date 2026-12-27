@@ -447,8 +447,11 @@ final class DeviceControls {
           + " cannot come back by itself on this Mac (an https redirect needs an Associated Domains entitlement apksim cannot hold): opening the link; paste the final address into Features > Open URL... when the page ends");
     }
     try {
-      new ProcessBuilder("/usr/bin/open", uri.toString()).start();
-      System.err.println("[apksim] opened on the Mac: " + uri);
+      ProcessBuilder pb = HostOs.WINDOWS
+          ? new ProcessBuilder("cmd", "/c", "start", "", uri.toString())
+          : new ProcessBuilder("/usr/bin/open", uri.toString());
+      pb.start();
+      System.err.println("[apksim] opened on host: " + uri);
       return true;
     } catch (java.io.IOException e) {
       return false;
@@ -1012,9 +1015,12 @@ final class DeviceControls {
         return permissions.run(a);
       }
       case "reveal" -> {
-        // reveal: shows the screenshots and recordings folder in the Finder.
+        // reveal: shows the screenshots and recordings folder in Explorer / Finder.
         try {
-          new ProcessBuilder("/usr/bin/open", mediaDir().toString()).start();
+          ProcessBuilder pb = HostOs.WINDOWS
+              ? new ProcessBuilder("explorer.exe", mediaDir().toString())
+              : new ProcessBuilder("/usr/bin/open", mediaDir().toString());
+          pb.start();
           return "ok";
         } catch (java.io.IOException e) {
           return Answers.failed(e.toString());

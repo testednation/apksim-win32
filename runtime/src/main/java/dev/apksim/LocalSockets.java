@@ -843,10 +843,15 @@ public final class LocalSockets {
     }
 
     public static void applyMode(String path, int mode) throws android.system.ErrnoException {
+      java.nio.file.Path p = java.nio.file.Path.of(path);
+      if (HostOs.WINDOWS) {
+        if (!java.nio.file.Files.exists(p)) throw new android.system.ErrnoException("chmod", OsConstants.ENOENT);
+        p.toFile().setWritable((mode & 0200) != 0);
+        return;
+      }
       java.nio.file.attribute.PosixFilePermission[] all = java.nio.file.attribute.PosixFilePermission.values();
       // PosixFilePermission order: OWNER_READ .. OTHERS_EXECUTE, most significant mode bit first (0..2: the owner's).
       try {
-        java.nio.file.Path p = java.nio.file.Path.of(path);
         Set<java.nio.file.attribute.PosixFilePermission> set = java.util.EnumSet.noneOf(java.nio.file.attribute.PosixFilePermission.class);
         for (java.nio.file.attribute.PosixFilePermission q : java.nio.file.Files.getPosixFilePermissions(p)) {
           if (q.ordinal() >= 3) set.add(q);
@@ -859,7 +864,10 @@ public final class LocalSockets {
         throw new android.system.ErrnoException("chmod", OsConstants.ENOENT);
       } catch (java.nio.file.AccessDeniedException e) {
         throw new android.system.ErrnoException("chmod", OsConstants.EPERM);
-      } catch (IOException | UnsupportedOperationException e) {
+      } catch (UnsupportedOperationException e) {
+        if (!java.nio.file.Files.exists(p)) throw new android.system.ErrnoException("chmod", OsConstants.ENOENT);
+        p.toFile().setWritable((mode & 0200) != 0);
+      } catch (IOException e) {
         throw new android.system.ErrnoException("chmod", OsConstants.EIO);
       }
     }

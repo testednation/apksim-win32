@@ -358,7 +358,7 @@ public final class Secrets {
               .putShort((short) priv.length).put(priv).put(pubBytes).array()));
         }
         Files.createDirectories(dir);
-        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+        HostOs.setPosixMode(dir, "rwx------");
         Files.writeString(pub, Base64.getEncoder().encodeToString(pubBytes) + "\n");
         return "on: the private key is in " + (keyFile() != null ? keyFile() : "your login Keychain (\"" + SERVICE + "\")")
             + ". Instances started from now on keep passwords typed while recording, sealed, in " + state.resolve("secrets")
@@ -390,7 +390,7 @@ public final class Secrets {
   private static void storePrivate(String text) throws IOException {
     Path f = keyFile();
     if (f != null) {
-      Files.createFile(f, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+      HostOs.createPrivateFile(f);
       Files.writeString(f, text + "\n");
       return;
     }

@@ -1,14 +1,62 @@
-# [![apksim — Run and test Android apps without an emulator. Supports Jetpack Compose, React Native and Flutter. The Compose sample is shown in dark and light mode.](website/assets/showcase/apksim.webp)](https://apksim.dev/latest/)
+# apksim Win32 — Native Windows x64 Port of apksim
 
 <p align="center">
-  <a href="https://github.com/aglose/apksim/releases"><img src="https://img.shields.io/github/v/release/aglose/apksim" alt="Latest release"></a>
+  <a href="https://github.com/testednation/apksim-win32/releases"><img src="https://img.shields.io/github/v/release/testednation/apksim-win32" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0 license"></a>
-  <a href="https://apksim.dev/latest/"><img src="https://img.shields.io/badge/docs-apksim.dev-6750a4" alt="Documentation"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64%20(Win32)-0078D6" alt="Windows x64 Win32">
+  <img src="https://img.shields.io/badge/Android-API%2037%20(Android%2017)-3DDC84" alt="Android 17 API 37">
 </p>
 
-**Run Android apps built with Jetpack Compose, React Native or Flutter on your Apple Silicon Mac.** Test your app in Linux CI or share a live browser preview with a teammate.
+**Run unmodified Android APKs (Jetpack Compose, Views, React Native) natively on Windows x64 as a classic Win32 `.exe` — no Android Emulator, no WSL, no Hyper-V, no Docker, and no UWP/AppContainer.**
 
-apksim is an open-source Android simulator (Apache 2.0). It runs unmodified APKs in one process, with no emulator, VM or install step. On a warm launch, your app appears in a resizable Mac window in ~0.2–0.5 s and renders at up to 120 fps.
+This fork ports [`aglose/apksim`](https://github.com/aglose/apksim) (Apache 2.0) to **native Win32 x64** (`apksim.exe`, `libsimwindow.dll`, `libheaptrim.dll`, `libsimaudio.dll`) backed by the official Windows x86_64 Android 17 (API 37) Robolectric native runtime (`libandroid_runtime.dll`, `robolectric-nativeruntime.dll`) and a bundled Eclipse Temurin 24 Windows x64 JRE.
+
+<table>
+<tr>
+  <td align="center" width="33%">
+    <img src="screenshots/apksim_win32_light.png" alt="apksim Win32 x64 Light Mode" width="260"><br>
+    <sub><b>Light Mode</b> (native Win32 window + auto-contrast status bar)</sub>
+  </td>
+  <td align="center" width="33%">
+    <img src="screenshots/apksim_win32_dark.png" alt="apksim Win32 x64 Dark Mode" width="260"><br>
+    <sub><b>Dark Mode</b> (live-switched via <code>appearance dark</code>)</sub>
+  </td>
+  <td align="center" width="34%">
+    <img src="screenshots/apksim_win32_installer.png" alt="apksim Win32 x64 Inno Setup 7 Installer" width="320"><br>
+    <sub><b>Inno Setup 7.1.1 Installer</b> (per-user, PATH + <code>.apk</code> menu)</sub>
+  </td>
+</tr>
+</table>
+
+### Windows x64 Install & Usage
+
+Download `apksim-0.105.0-win32-x64-setup.exe` (self-contained Inno Setup installer) or `apksim-0.105.0-win32-x64-portable.zip` from [Releases](https://github.com/testednation/apksim-win32/releases). Zero extra DLL dependencies (`KERNEL32.dll`, `USER32.dll`, `GDI32.dll`, `SHELL32.dll`, `comdlg32.dll`, `WINMM.dll`, `msvcrt.dll` only).
+
+```powershell
+# Launch an APK in a native Win32 window
+apksim.exe path\to\app.apk
+
+# Dark mode + TCP control port + screenshot
+apksim.exe --dark --control 19876 path\to\app.apk
+apksim.exe --headless --exit-after-first-frame --shot out.png path\to\app.apk
+```
+
+### Building from Source (Linux cross-compile with MinGW-w64 + Wine)
+
+```bash
+./scripts/build-win32.sh     # Builds apksim.jar, android-all-flat.jar, apksim.exe + Win32 DLLs
+./scripts/package-win32.sh   # Stages Temurin 24 JRE, portable ZIP, Inno Setup .exe, SHA256SUMS.txt
+```
+
+---
+
+## Upstream apksim Overview
+
+# [![apksim — Run and test Android apps without an emulator. Supports Jetpack Compose, React Native and Flutter. The Compose sample is shown in dark and light mode.](website/assets/showcase/apksim.webp)](https://apksim.dev/latest/)
+
+**Run Android apps built with Jetpack Compose, React Native or Flutter on your Apple Silicon Mac, Linux CI, or natively on Windows x64.**
+
+apksim is an open-source Android simulator (Apache 2.0). It runs unmodified APKs in one process, with no emulator, VM or install step. On a warm launch, your app appears in a resizable window in ~0.2–0.5 s and renders at up to 120 fps.
 
 **React Native** release APKs run their bundled JavaScript without a Metro server. Early **Flutter** support includes hot reload for debug builds on Mac. If you don’t have the Android SDK emulator installed, [set up Flutter graphics](https://apksim.dev/latest/installation/#flutter-apps-on-a-mac) once with `apksim gles install`.
 

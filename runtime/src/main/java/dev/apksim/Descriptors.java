@@ -201,7 +201,7 @@ public final class Descriptors {
 
   /** {@link #dup(FileDescriptor)} as a RandomAccessFile, which has no constructor for a descriptor: one opened on nothing gets it. */
   static java.io.RandomAccessFile dupAsFile(FileDescriptor fd) throws IOException {
-    java.io.RandomAccessFile f = new java.io.RandomAccessFile("/dev/null", "rw");
+    java.io.RandomAccessFile f = new java.io.RandomAccessFile(HostOs.nullDevice(), "rw");
     close(f.getFD());
     own(f.getFD(), dup(fd));
     return f;

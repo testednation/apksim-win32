@@ -499,7 +499,7 @@ final class Standby {
       int pool = Math.max(1, Math.min(8, Integer.getInteger("apksim.standbys", 1)));
       List<String> cmd = new ArrayList<>(
           List.of(System.getProperty("apksim.root") + "/apksim", "--spawn-standby", flags, String.valueOf(pool)));
-      new ProcessBuilder(cmd).redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null")))
+      new ProcessBuilder(cmd).redirectInput(ProcessBuilder.Redirect.from(HostOs.nullDevice()))
           .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
     } catch (Exception e) {
       System.err.println("[apksim] could not start a standby: " + e);
