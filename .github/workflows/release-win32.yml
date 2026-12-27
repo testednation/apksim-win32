@@ -81,7 +81,7 @@ jobs:
             }
           }
           EOF
-          ./gradlew --no-daemon -I work/mirror.init.gradle deps
+          ./testapks/composeapp/gradlew -p "$PWD" --no-daemon -I work/mirror.init.gradle deps
 
       - name: Build Win32 runtime, JARs, and cross-compile native PE binaries
         shell: bash
