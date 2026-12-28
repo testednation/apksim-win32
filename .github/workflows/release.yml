@@ -40,6 +40,10 @@
 #   release runs always finish.
 name: release
 on:
+  push:
+    branches: [__upstream_only__]
+    # Keep paths-ignore aligned with scripts/promote-release.py's INERT self-test without running on main/v* tags.
+    paths-ignore: ['docs/**', 'website/**', '.claude/**', 'README.md', 'AGENTS.md', 'CLAUDE.md']
   workflow_dispatch:
     inputs:
       promote:
