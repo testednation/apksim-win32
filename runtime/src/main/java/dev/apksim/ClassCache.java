@@ -1266,7 +1266,7 @@ final class ClassCache {
     return false;
   }
 
-  static final String[] KEYED_CLASSES = {"dev/apksim/AppClasses", "dev/apksim/ClassCache"};
+  static final String[] KEYED_CLASSES = {"dev/apksim/AppClasses", "dev/apksim/ClassCache", "dev/apksim/HostOs"};
 
   /** A CRC of the jar's entries {@code part} takes and the class path's names; with {@code key}, more of what a translation reads. */
   private static String computeRuntimeHash(java.util.function.Predicate<String> part, boolean key) {

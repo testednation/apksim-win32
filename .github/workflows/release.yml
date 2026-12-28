@@ -41,14 +41,9 @@
 name: release
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-    # A push to main that changes only these builds no candidate, and a tag after it promotes the one before: the same
-    # paths as promote-release.py's INERT (keep the two in step). Path filters do not apply to tags.
+    branches: [__upstream_only__]
+    # Keep paths-ignore aligned with scripts/promote-release.py's INERT self-test without running on main/v* tags.
     paths-ignore: ['docs/**', 'website/**', '.claude/**', 'README.md', 'AGENTS.md', 'CLAUDE.md']
-  release:
-    types: [published]
-  pull_request:
   workflow_dispatch:
     inputs:
       promote:

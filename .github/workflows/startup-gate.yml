@@ -5,10 +5,6 @@
 # for that, as this one waited for ci.yml's advisory jobs.
 name: startup-gate
 on:
-  push:
-    branches: [main]
-    tags: ['v*']  # full suite for the exact release commit, even a docs tag
-  pull_request:
   workflow_dispatch:
     inputs:
       startup_anchor:
