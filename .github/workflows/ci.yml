@@ -24,7 +24,7 @@ name: ci
 on:
   push:
     branches: [main]
-    tags: ['v*']  # full suite for the exact release commit, even a docs tag
+    tags: ['v*', '!*-win32*']  # Win32 release tags are built by release-win32.yml
   pull_request:
   workflow_dispatch:
 

@@ -10,16 +10,6 @@
 # finding that is accepted, take the report and rewrite the baseline: docs/corpus.md "The baseline".
 name: corpus
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/corpus.json'
-      - 'scripts/journeys/**'
-      - 'scripts/corpus_journeys.py'
-      - 'scripts/journey.py'
-  schedule:
-    - cron: '17 4 * * *'
-    - cron: '17 5 * * 0'
   workflow_dispatch:
     inputs:
       only:

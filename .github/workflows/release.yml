@@ -40,15 +40,6 @@
 #   release runs always finish.
 name: release
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    # A push to main that changes only these builds no candidate, and a tag after it promotes the one before: the same
-    # paths as promote-release.py's INERT (keep the two in step). Path filters do not apply to tags.
-    paths-ignore: ['docs/**', 'website/**', '.claude/**', 'README.md', 'AGENTS.md', 'CLAUDE.md']
-  release:
-    types: [published]
-  pull_request:
   workflow_dispatch:
     inputs:
       promote:
