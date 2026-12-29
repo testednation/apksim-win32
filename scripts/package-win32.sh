@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="${APKSIM_WIN32_VERSION:-0.105.0-win32}"
+VERSION="${APKSIM_WIN32_VERSION:-0.105.1-win32}"
 LINUX_JDK="${APKSIM_JDK:-$ROOT/work/jdk-24-linux}"
 WIN_JDK="${APKSIM_WIN_JDK:-$ROOT/work/jdk-24-win}"
 STAGE="$ROOT/work/dist-win32"
@@ -38,6 +38,7 @@ cp -f "$ROOT/work/runtime/libandroid_runtime.dll" \
       "$ROOT/work/runtime/libsimwindow.dll" \
       "$ROOT/work/runtime/libheaptrim.dll" \
       "$ROOT/work/runtime/libsimaudio.dll" \
+      "$ROOT/work/runtime/libwebview.dll" \
       "$STAGE/work/runtime/"
 cp -a "$ROOT/work/runtime/fonts" "$STAGE/work/runtime/"
 cp -a "$ROOT/work/runtime/hyphen-data" "$STAGE/work/runtime/"

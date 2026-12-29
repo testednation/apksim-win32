@@ -9,28 +9,32 @@
 
 **Run unmodified Android APKs (Jetpack Compose, Views, React Native) natively on Windows x64 as a classic Win32 `.exe` — no Android Emulator, no WSL, no Hyper-V, no Docker, and no UWP/AppContainer.**
 
-This fork ports [`aglose/apksim`](https://github.com/aglose/apksim) (Apache 2.0) to **native Win32 x64** (`apksim.exe`, `libsimwindow.dll`, `libheaptrim.dll`, `libsimaudio.dll`) backed by the official Windows x86_64 Android 17 (API 37) Robolectric native runtime (`libandroid_runtime.dll`, `robolectric-nativeruntime.dll`) and a bundled Eclipse Temurin 24 Windows x64 JRE.
+This fork ports [`aglose/apksim`](https://github.com/aglose/apksim) (Apache 2.0) to **native Win32 x64** (`apksim.exe`, `libsimwindow.dll`, `libheaptrim.dll`, `libsimaudio.dll`, `libwebview.dll` with Microsoft Edge WebView2 + built-in WinHTTP/GDI fallback) backed by the official Windows x86_64 Android 17 (API 37) Robolectric native runtime (`libandroid_runtime.dll`, `robolectric-nativeruntime.dll`) and a bundled Eclipse Temurin 24 Windows x64 JRE.
 
 <table>
 <tr>
-  <td align="center" width="33%">
-    <img src="screenshots/apksim_win32_light.png" alt="apksim Win32 x64 Light Mode" width="260"><br>
-    <sub><b>Light Mode</b> (native Win32 window + auto-contrast status bar)</sub>
+  <td align="center" width="25%">
+    <img src="screenshots/apksim_win32_light.png" alt="apksim Win32 x64 Light Mode" width="210"><br>
+    <sub><b>Compose Light Mode</b></sub>
   </td>
-  <td align="center" width="33%">
-    <img src="screenshots/apksim_win32_dark.png" alt="apksim Win32 x64 Dark Mode" width="260"><br>
-    <sub><b>Dark Mode</b> (live-switched via <code>appearance dark</code>)</sub>
+  <td align="center" width="25%">
+    <img src="screenshots/apksim_win32_dark.png" alt="apksim Win32 x64 Dark Mode" width="210"><br>
+    <sub><b>Compose Dark Mode</b></sub>
   </td>
-  <td align="center" width="34%">
-    <img src="screenshots/apksim_win32_installer.png" alt="apksim Win32 x64 Inno Setup 7 Installer" width="320"><br>
-    <sub><b>Inno Setup 7.1.1 Installer</b> (per-user, PATH + <code>.apk</code> menu)</sub>
+  <td align="center" width="25%">
+    <img src="screenshots/apksim_win32_einkbro.png" alt="EinkBro Browser on apksim Win32 x64" width="210"><br>
+    <sub><b>EinkBro Browser</b> (<code>libwebview.dll</code>)</sub>
+  </td>
+  <td align="center" width="25%">
+    <img src="screenshots/apksim_win32_installer.png" alt="apksim Win32 x64 Inno Setup Installer" width="240"><br>
+    <sub><b>Inno Setup Installer</b></sub>
   </td>
 </tr>
 </table>
 
 ### Windows x64 Install & Usage
 
-Download `apksim-0.105.0-win32-x64-setup.exe` (self-contained Inno Setup installer) or `apksim-0.105.0-win32-x64-portable.zip` from [Releases](https://github.com/testednation/apksim-win32/releases). Zero extra DLL dependencies (`KERNEL32.dll`, `USER32.dll`, `GDI32.dll`, `SHELL32.dll`, `comdlg32.dll`, `WINMM.dll`, `msvcrt.dll` only).
+Download `apksim-0.105.1-win32-x64-setup.exe` (self-contained Inno Setup installer) or `apksim-0.105.1-win32-x64-portable.zip` from [Releases](https://github.com/testednation/apksim-win32/releases). Zero extra DLL dependencies (`KERNEL32.dll`, `USER32.dll`, `GDI32.dll`, `SHELL32.dll`, `comdlg32.dll`, `WINMM.dll`, `ADVAPI32.dll`, `ole32.dll`, `WINHTTP.dll`, `msvcrt.dll` only).
 
 ```powershell
 # Launch an APK in a native Win32 window

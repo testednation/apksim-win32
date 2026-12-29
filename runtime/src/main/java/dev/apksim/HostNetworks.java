@@ -70,13 +70,47 @@ final class HostNetworks {
     // A device's VPN network carries the underlying network's transports too (WIFI|VPN), and an app classifying the
     // last callback's transports must see Wi-Fi there (issue 347). The underlying one is the first non-tunnel network.
     NetworkInterface underlying = null;
-    var interfaces = Collections.list(NetworkInterface.getNetworkInterfaces());
-    for (NetworkInterface ni : interfaces) {
-      if (isDirect(ni)) { underlying = ni; break; }
-    }
     NetworkInfo active = null;
     NetworkCapabilities activeCaps = null;
     LinkProperties activeLinks = null;
+    if (HostOs.isWine()) {
+      // Wine 9.0 iphlpapi.dll lacks GetAnycastIpAddressTable, which crashes JDK 24 NetworkInterface.getNetworkInterfaces().
+      // Real Windows 10/11 has it natively and skips this branch.
+      int type = ConnectivityManager.TYPE_WIFI;
+      NetworkInfo info = NetInfos.connected(type);
+      Network network = ShadowNetwork.newInstance(type);
+      shadow.addNetwork(network, info);
+      NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+      var capsShadow = shadowOf(caps);
+      capsShadow.addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+      for (int c : new int[] {NetworkCapabilities.NET_CAPABILITY_INTERNET, NetworkCapabilities.NET_CAPABILITY_VALIDATED,
+          NetworkCapabilities.NET_CAPABILITY_NOT_VPN, NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+          NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED, NetworkCapabilities.NET_CAPABILITY_TRUSTED,
+          NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING, NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED,
+          NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED, NetworkCapabilities.NET_CAPABILITY_FOREGROUND,
+          NetworkCapabilities.NET_CAPABILITY_NOT_VCN_MANAGED}) {
+        capsShadow.addCapability(c);
+      }
+      InetAddress v4 = InetAddress.getByAddress(new byte[] {10, 0, 2, 15});
+      caps.setTransportInfo(SimWifi.connected(false, v4));
+      caps.setSignalStrength(Radios.rssi);
+      caps.setLinkDownstreamBandwidthKbps(installedDownKbps);
+      caps.setLinkUpstreamBandwidthKbps(installedUpKbps);
+      shadow.setNetworkCapabilities(network, caps);
+      LinkProperties lp = new LinkProperties();
+      lp.setInterfaceName("wlan0");
+      LinkAddress la = new LinkAddress(v4, 24);
+      lp.addLinkAddress(la);
+      lp.addRoute(new RouteInfo(la, null, "wlan0"));
+      shadow.setLinkProperties(network, lp);
+      active = info;
+      activeCaps = caps;
+      activeLinks = lp;
+    }
+    var interfaces = HostOs.isWine() ? Collections.<NetworkInterface>emptyList() : Collections.list(NetworkInterface.getNetworkInterfaces());
+    for (NetworkInterface ni : interfaces) {
+      if (isDirect(ni)) { underlying = ni; break; }
+    }
     for (NetworkInterface ni : interfaces) {
       if (!ni.isUp() || ni.isLoopback() || !hasIpv4(ni)) continue;
       boolean tunnel = isTunnel(ni);

@@ -93,6 +93,9 @@ JNIEXPORT jint JNICALL Java_dev_apksim_HeapTrim_nativeSysctlInt(JNIEnv *env, jcl
     if (GlobalMemoryStatusEx(&ms) && ms.ullTotalPhys > 0) {
       out = (jint)((ms.ullAvailPhys * 100ULL) / ms.ullTotalPhys);
     }
+  } else if (strcmp(name, "win.is_wine") == 0) {
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    out = (ntdll && GetProcAddress(ntdll, "wine_get_version") != NULL) ? 1 : 0;
   }
   (*env)->ReleaseStringUTFChars(env, jname, name);
   return out;

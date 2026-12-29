@@ -157,8 +157,9 @@ public final class Mac {
 
   private static Boolean marks;
 
-  /** This Mac's own, as they are in an address: WebKit goes there by itself, so nothing would take the mark away again. */
+  /** This host's own, as they are in an address: WebKit/WebView2 goes there by itself, so nothing would take the mark away again. */
   private static String[] ownAddresses() {
+    if (HostOs.isWine()) return new String[] {"127.0.0.1"};
     List<String> all = new ArrayList<>();
     try {
       for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {

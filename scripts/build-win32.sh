@@ -60,6 +60,21 @@ echo "==> Compiling work/runtime/libsimaudio.dll"
   "$ROOT/native/win32/simaudio_win32.c" \
   -lwinmm
 
+WV2_INC="$ROOT/work/webview2-sdk/build/native/include"
+if [[ ! -f "$WV2_INC/WebView2.h" ]]; then
+  echo "==> Downloading Microsoft.Web.WebView2 SDK header (WebView2.h)"
+  mkdir -p "$ROOT/work/webview2-sdk"
+  curl -fsSL -L "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40" -o "$ROOT/work/webview2-sdk/webview2.nupkg"
+  unzip -q -o "$ROOT/work/webview2-sdk/webview2.nupkg" 'build/native/include/WebView2.h' -d "$ROOT/work/webview2-sdk"
+  rm -f "$ROOT/work/webview2-sdk/webview2.nupkg"
+fi
+
+echo "==> Compiling work/runtime/libwebview.dll"
+"$CC" $COMMON_CFLAGS $JNI_INC -I"$ROOT/native/win32" -isystem "$WV2_INC" -shared \
+  -o "$ROOT/work/runtime/libwebview.dll" \
+  "$ROOT/native/win32/webview_win32.c" \
+  -lole32 -lshlwapi -lwindowscodecs -lwinhttp -lgdi32 -luser32 -ladvapi32 -luuid
+
 echo "==> Compiling apksim.exe"
 "$CC" $COMMON_CFLAGS -mconsole \
   -o "$ROOT/apksim.exe" \
@@ -73,5 +88,6 @@ ls -lh "$ROOT/apksim.exe" \
   "$ROOT/work/runtime/libsimwindow.dll" \
   "$ROOT/work/runtime/libheaptrim.dll" \
   "$ROOT/work/runtime/libsimaudio.dll" \
+  "$ROOT/work/runtime/libwebview.dll" \
   "$ROOT/work/runtime/libandroid_runtime.dll" \
   "$ROOT/work/runtime/robolectric-nativeruntime.dll"

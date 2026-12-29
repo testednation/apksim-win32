@@ -3,7 +3,7 @@
 ; Android 17 (API 37) framework + native runtime DLLs, and zero external dependencies.
 
 #ifndef AppVersion
-  #define AppVersion "0.105.0-win32"
+  #define AppVersion "0.105.1-win32"
 #endif
 #ifndef StageDir
   #define StageDir "..\..\work\dist-win32"

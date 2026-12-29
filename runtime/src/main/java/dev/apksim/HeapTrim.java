@@ -279,7 +279,7 @@ public final class HeapTrim {
     return ensureLibLoaded() ? nativePhysFootprint() : -1;
   }
 
-  static int sysctlInt(String name) {
+  public static int sysctlInt(String name) {
     return ensureLibLoaded() ? nativeSysctlInt(name) : -1;
   }
 

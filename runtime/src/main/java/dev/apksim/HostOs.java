@@ -18,6 +18,19 @@ public final class HostOs {
 
   private HostOs() {}
 
+  private static volatile Boolean wineCached;
+
+  /** True only when running under Wine (ntdll!wine_get_version); always false on real Windows 10/11. */
+  public static boolean isWine() {
+    if (!WINDOWS) return false;
+    Boolean w = wineCached;
+    if (w == null) {
+      w = HeapTrim.sysctlInt("win.is_wine") == 1;
+      wineCached = w;
+    }
+    return w;
+  }
+
   /** One of apksim's own native libraries, by base name ("libelfloader", "libsimwindow"). */
   public static Path runtimeLib(String baseName) {
     String ext = WINDOWS ? ".dll" : MAC ? ".dylib" : ".so";
