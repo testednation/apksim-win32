@@ -15,48 +15,6 @@
 name: docs
 
 on:
-  # Publish the first complete main run for new apps and journeys without waiting for Monday.
-  workflow_run:
-    workflows: [corpus]
-    branches: [main]
-    types: [completed]
-  # The Sunday linux-arm64 launch job publishes an artifact, including for regressions.
-  # Refresh on Monday even when no new docs or releases have landed.
-  schedule:
-    - cron: '23 8 * * 1'
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - '!docs/internals/**'  # not on the site, and most changes edit them
-      - 'website/**'
-      - 'scripts/docs-site.py'
-      - 'scripts/ci-recipes-check.py'
-      - 'scripts/compatibility*.py'
-      - 'scripts/corpus_journeys.py'
-      - 'scripts/journey.py'
-      - 'scripts/journeys/**'
-      - 'scripts/corpus.json'
-      - 'scripts/playground-check.py'
-      - 'scripts/playground-live-check.cjs'
-      - '.github/workflows/docs.yml'
-  pull_request:
-    paths:
-      - 'docs/**'
-      - '!docs/internals/**'  # not on the site, and most changes edit them
-      - 'website/**'
-      - 'scripts/docs-site.py'
-      - 'scripts/ci-recipes-check.py'
-      - 'scripts/compatibility*.py'
-      - 'scripts/corpus_journeys.py'
-      - 'scripts/journey.py'
-      - 'scripts/journeys/**'
-      - 'scripts/corpus.json'
-      - 'scripts/playground-check.py'
-      - 'scripts/playground-live-check.cjs'
-      - '.github/workflows/docs.yml'
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       rebuild_history:
